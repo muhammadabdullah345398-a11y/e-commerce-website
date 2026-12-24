@@ -1,0 +1,238 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  COD
+}
+
+model User {
+  id               Int       @id @default(autoincrement())
+  name             String    @db.VarChar(120)
+  email            String    @unique @db.VarChar(191)
+  passwordHash     String    @map("password_hash") @db.VarChar(255)
+  phone            String?   @db.VarChar(30)
+  role             Role      @default(CUSTOMER)
+  resetTokenHash   String?   @map("reset_token_hash") @db.VarChar(255)
+  resetTokenExpiry DateTime? @map("reset_token_expiry")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  orders    Order[]
+  cartItems CartItem[]
+  addresses Address[]
+  reviews   Review[]
+  wishlist  WishlistItem[]
+
+  @@index([role])
+  @@map("users")
+}
+
+model Category {
+  id          Int      @id @default(autoincrement())
+  name        String   @db.VarChar(100)
+  slug        String   @unique @db.VarChar(120)
+  description String?  @db.Text
+  imageUrl    String?  @map("image_url") @db.VarChar(500)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  products Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id              Int      @id @default(autoincrement())
+  name            String   @db.VarChar(180)
+  slug            String   @unique @db.VarChar(200)
+  description     String   @db.Text
+  originalPrice   Decimal  @map("original_price") @db.Decimal(10, 2)
+  discountedPrice Decimal? @map("discounted_price") @db.Decimal(10, 2)
+  imageUrl        String   @map("image_url") @db.VarChar(500)
+  gallery         Json?
+  sizes           Json
+  colors          Json
+  stock           Int      @default(0)
+  rating          Decimal  @default(0.0) @db.Decimal(2, 1)
+  reviewCount     Int      @default(0) @map("review_count")
+  isTrending      Boolean  @default(false) @map("is_trending")
+  isNewArrival    Boolean  @default(false) @map("is_new_arrival")
+  isFeatured      Boolean  @default(false) @map("is_featured")
+  categoryId      Int      @map("category_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  category   Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  orderItems OrderItem[]
+  cartItems  CartItem[]
+  reviews    Review[]
+  wishlist   WishlistItem[]
+
+  @@index([categoryId])
+  @@index([isTrending])
+  @@index([isNewArrival])
+  @@index([stock])
+  @@index([createdAt])
+  @@map("products")
+}
+
+model CartItem {
+  id            Int      @id @default(autoincrement())
+  userId        Int      @map("user_id")
+  productId     Int      @map("product_id")
+  quantity      Int      @default(1)
+  selectedSize  String   @default("One Size") @map("selected_size") @db.VarChar(40)
+  selectedColor String   @default("Default") @map("selected_color") @db.VarChar(60)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId, selectedSize, selectedColor])
+  @@index([userId])
+  @@index([productId])
+  @@map("cart_items")
+}
+
+model Address {
+  id         Int      @id @default(autoincrement())
+  userId     Int      @map("user_id")
+  label      String   @default("Home") @db.VarChar(60)
+  fullName   String   @map("full_name") @db.VarChar(120)
+  phone      String   @db.VarChar(30)
+  street     String   @db.VarChar(255)
+  city       String   @db.VarChar(100)
+  postalCode String   @map("postal_code") @db.VarChar(30)
+  country    String   @default("United States") @db.VarChar(100)
+  isDefault  Boolean  @default(false) @map("is_default")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("addresses")
+}
+
+model Order {
+  id            Int           @id @default(autoincrement())
+  orderNumber   String        @unique @map("order_number") @db.VarChar(40)
+  userId        Int?          @map("user_id")
+  fullName      String        @map("full_name") @db.VarChar(120)
+  email         String        @db.VarChar(191)
+  phone         String        @db.VarChar(30)
+  address       String        @db.VarChar(255)
+  city          String        @db.VarChar(100)
+  postalCode    String        @map("postal_code") @db.VarChar(30)
+  paymentMethod PaymentMethod @default(COD) @map("payment_method")
+  status        OrderStatus   @default(PENDING)
+  subtotal      Decimal       @db.Decimal(10, 2)
+  shippingFee   Decimal       @default(0.00) @map("shipping_fee") @db.Decimal(10, 2)
+  totalAmount   Decimal       @map("total_amount") @db.Decimal(10, 2)
+  notes         String?       @db.Text
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  user  User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  items OrderItem[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([email])
+  @@map("orders")
+}
+
+model OrderItem {
+  id            Int     @id @default(autoincrement())
+  orderId       Int     @map("order_id")
+  productId     Int?    @map("product_id")
+  productName   String  @map("product_name") @db.VarChar(180)
+  productImage  String  @map("product_image") @db.VarChar(500)
+  unitPrice     Decimal @map("unit_price") @db.Decimal(10, 2)
+  quantity      Int
+  selectedSize  String? @map("selected_size") @db.VarChar(40)
+  selectedColor String? @map("selected_color") @db.VarChar(60)
+
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("order_items")
+}
+
+model Review {
+  id         Int      @id @default(autoincrement())
+  productId  Int      @map("product_id")
+  userId     Int?     @map("user_id")
+  authorName String   @map("author_name") @db.VarChar(120)
+  rating     Int
+  comment    String   @db.Text
+  verified   Boolean  @default(false)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([productId])
+  @@index([userId])
+  @@map("reviews")
+}
+
+model WishlistItem {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  productId Int      @map("product_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@index([userId])
+  @@index([productId])
+  @@map("wishlist_items")
+}
+
+model NewsletterSubscriber {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique @db.VarChar(191)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("newsletter_subscribers")
+}
+
+model ContactMessage {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(120)
+  email     String   @db.VarChar(191)
+  subject   String   @db.VarChar(180)
+  message   String   @db.Text
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([isRead])
+  @@map("contact_messages")
+}
