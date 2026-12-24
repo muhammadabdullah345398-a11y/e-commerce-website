@@ -130,9 +130,6 @@ This seeds:
 - **10 Products:** 4 Men's, 4 Women's, 2 Watches (with prices, discounts, sizes, colors, stock & ratings)
 - **15 Product Reviews**
 - **2 Sample Orders** (for admin dashboard analytics)
-- **Default Accounts:**
-  - **Admin:** `admin@ateliernoir.com` / `AdminPassword123!`
-  - **Customer:** `elena.vance@example.com` / `Customer123!`
 
 ### 6. Start the Development Server
 
@@ -140,9 +137,6 @@ This seeds:
 npm run dev
 ```
 
-Visit [http://localhost:3000](http://localhost:3000) to browse the storefront, or [http://localhost:3000/admin](http://localhost:3000/admin) after signing in as Admin.
-
----
 
 ## Production Build
 
